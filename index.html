@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>健康追踪</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #333; min-height: 100vh; }
+.container { max-width: 720px; margin: 0 auto; padding: 20px; }
+
+/* Header */
+.header { background: linear-gradient(135deg, #4CAF50, #2E7D32); color: #fff; border-radius: 16px; padding: 24px; margin-bottom: 16px; text-align: center; }
+.header h1 { font-size: 24px; margin-bottom: 4px; }
+.header .date { font-size: 14px; opacity: 0.85; }
+
+/* Cards row */
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+.card { background: #fff; border-radius: 12px; padding: 16px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.card .value { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+.card .label { font-size: 12px; color: #888; }
+.card.green .value { color: #2E7D32; }
+.card.blue .value { color: #1565C0; }
+.card.orange .value { color: #E65100; }
+.card.red .value { color: #C62828; }
+
+/* Progress bar */
+.progress-wrap { background: #fff; border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.progress-wrap .progress-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; color: #555; }
+.progress-bar { background: #e0e0e0; border-radius: 8px; height: 12px; overflow: hidden; }
+.progress-fill { background: linear-gradient(90deg, #4CAF50, #8BC34A); height: 100%; border-radius: 8px; transition: width 0.4s; }
+
+/* Daily check-in */
+.checkin { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.checkin h3 { font-size: 16px; margin-bottom: 14px; }
+.checkin-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.checkin-row label { font-size: 14px; font-weight: 600; min-width: 80px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 20px; border: 2px solid #ddd; cursor: pointer; font-size: 14px; user-select: none; transition: all 0.15s; }
+.chip.checked { background: #E8F5E9; border-color: #4CAF50; color: #2E7D32; }
+.chip .icon { font-size: 16px; }
+.weight-input { padding: 8px 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; width: 100px; text-align: center; }
+.weight-input:focus { border-color: #4CAF50; outline: none; }
+.btn { padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: 600; transition: all 0.15s; }
+.btn-save { background: #4CAF50; color: #fff; }
+.btn-save:hover { background: #388E3C; }
+.btn-reset { background: #f5f5f5; color: #666; margin-left: 8px; }
+.btn-reset:hover { background: #e0e0e0; }
+
+/* Table */
+.history { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.history h3 { font-size: 16px; margin-bottom: 14px; }
+.history .summary { font-size: 13px; color: #888; margin-bottom: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 10px 8px; background: #fafafa; border-bottom: 2px solid #eee; font-weight: 600; color: #555; }
+td { padding: 8px; border-bottom: 1px solid #f0f0f0; }
+td.center { text-align: center; }
+.checked-icon { color: #4CAF50; font-weight: 700; }
+.unchecked-icon { color: #ccc; }
+
+/* Tooltip */
+.setup-hint { background: #fff3cd; border: 1px solid #ffc107; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px; }
+.setup-hint a { color: #1565C0; cursor: pointer; text-decoration: underline; }
+
+/* Settings panel */
+.settings { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); display: none; }
+.settings.show { display: block; }
+.settings h3 { font-size: 16px; margin-bottom: 14px; }
+.settings-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.settings-row label { font-size: 13px; min-width: 80px; color: #555; }
+.settings-row input { padding: 6px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; }
+
+/* Responsive */
+@media (max-width: 500px) {
+  .cards { grid-template-columns: repeat(2, 1fr); }
+  .card .value { font-size: 22px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>💪 健康追踪</h1>
+    <div class="date" id="headerDate"></div>
+  </div>
+
+  <div class="setup-hint" id="setupHint" style="display:none">
+    ⚙️ 首次使用？点击<a onclick="toggleSettings()">这里</a>设置目标参数。默认已填好：目标60kg / 6月30日。
+  </div>
+
+  <div class="settings" id="settingsPanel">
+    <h3>⚙️ 目标设置</h3>
+    <div class="settings-row">
+      <label>初始体重(kg)</label>
+      <input type="number" id="cfgStartWeight" step="0.01" style="width:100px">
+    </div>
+    <div class="settings-row">
+      <label>目标体重(kg)</label>
+      <input type="number" id="cfgTargetWeight" step="0.01" style="width:100px">
+    </div>
+    <div class="settings-row">
+      <label>目标日期</label>
+      <input type="date" id="cfgTargetDate" style="width:150px">
+    </div>
+    <div class="settings-row">
+      <label>早起时间</label>
+      <input type="time" id="cfgWakeUp" style="width:130px">
+    </div>
+    <div class="settings-row">
+      <label>早睡时间</label>
+      <input type="time" id="cfgSleep" style="width:130px">
+    </div>
+    <button class="btn btn-save" onclick="saveSettings()" style="margin-top:8px">保存设置</button>
+    <button class="btn btn-reset" onclick="toggleSettings()">关闭</button>
+  </div>
+
+  <div class="cards">
+    <div class="card green">
+      <div class="value" id="cardWeight">--</div>
+      <div class="label">最新体重 (kg)</div>
+    </div>
+    <div class="card blue">
+      <div class="value" id="cardLost">--</div>
+      <div class="label">已减 (斤)</div>
+    </div>
+    <div class="card orange">
+      <div class="value" id="cardRemain">--</div>
+      <div class="label">剩余天数</div>
+    </div>
+    <div class="card red">
+      <div class="value" id="cardNeed">--</div>
+      <div class="label">还需减 (kg)</div>
+    </div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span>减重进度</span>
+      <span id="progressText">0%</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div class="checkin">
+    <h3>📝 今日打卡</h3>
+    <div class="checkin-row">
+      <label>早起 (6:00前)</label>
+      <span class="chip" id="chipWakeUp" onclick="toggleChip('wakeUp')">
+        <span class="icon">☐</span> 未完成
+      </span>
+    </div>
+    <div class="checkin-row">
+      <label>早睡 (23:00前)</label>
+      <span class="chip" id="chipSleep" onclick="toggleChip('sleep')">
+        <span class="icon">☐</span> 未完成
+      </span>
+    </div>
+    <div class="checkin-row">
+      <label>体重 (kg)</label>
+      <input type="number" class="weight-input" id="weightInput" step="0.01" placeholder="64.30">
+    </div>
+    <div style="margin-top:8px">
+      <button class="btn btn-save" onclick="saveToday()">💾 保存</button>
+      <button class="btn btn-reset" onclick="resetToday()">↩ 重置</button>
+      <span style="font-size:12px;color:#888;margin-left:10px" id="saveHint"></span>
+    </div>
+  </div>
+
+  <div class="history">
+    <h3>📋 打卡记录</h3>
+    <div class="summary" id="summaryText"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>日期</th>
+          <th class="center">早起</th>
+          <th class="center">早睡</th>
+          <th class="center">体重</th>
+          <th class="center">较昨日</th>
+          <th>备注</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <div style="text-align:center;padding:24px;color:#aaa;font-size:12px">
+    数据存储在浏览器本地 · <a href="#" onclick="toggleSettings()" style="color:#aaa">设置</a> · <a href="#" onclick="exportData()" style="color:#aaa">导出</a>
+  </div>
+</div>
+
+<script>
+// ── 默认配置 ──
+const DEFAULT = {
+  startWeight: 66.48,
+  targetWeight: 60.00,
+  targetDate: '2026-06-30',
+  wakeUpTime: '06:00',
+  sleepTime: '23:00'
+};
+
+// ── 数据读写 ──
+function loadSettings() {
+  try { return JSON.parse(localStorage.getItem('ht_settings')) || {...DEFAULT}; }
+  catch(e) { return {...DEFAULT}; }
+}
+function saveSettingsToStore(s) { localStorage.setItem('ht_settings', JSON.stringify(s)); }
+
+function loadRecords() {
+  try { return JSON.parse(localStorage.getItem('ht_records')) || []; }
+  catch(e) { return []; }
+}
+function saveRecords(r) { localStorage.setItem('ht_records', JSON.stringify(r)); }
+
+// ── 当前打卡状态 ──
+let chipState = { wakeUp: false, sleep: false };
+
+// ── 初始化 ──
+let settings = loadSettings();
+let records = loadRecords();
+
+function init() {
+  // 显示日期
+  const now = new Date();
+  document.getElementById('headerDate').textContent =
+    now.toLocaleDateString('zh-CN', { year:'numeric', month:'long', day:'numeric', weekday:'long' });
+
+  // 加载设置面板
+  document.getElementById('cfgStartWeight').value = settings.startWeight;
+  document.getElementById('cfgTargetWeight').value = settings.targetWeight;
+  document.getElementById('cfgTargetDate').value = settings.targetDate;
+  document.getElementById('cfgWakeUp').value = settings.wakeUpTime;
+  document.getElementById('cfgSleep').value = settings.sleepTime;
+
+  // 检查今日记录
+  const today = getDateStr();
+  const todayRec = records.find(r => r.date === today);
+  if (todayRec) {
+    chipState.wakeUp = todayRec.wakeUp;
+    chipState.sleep = todayRec.sleep;
+    document.getElementById('weightInput').value = todayRec.weight || '';
+    updateChips();
+  }
+
+  // 首次使用提示
+  if (records.length === 0 && !localStorage.getItem('ht_visited')) {
+    document.getElementById('setupHint').style.display = 'block';
+    localStorage.setItem('ht_visited', '1');
+    // 自动创建初始记录
+    seedInitialRecords();
+  }
+
+  renderAll();
+}
+
+function seedInitialRecords() {
+  records = [
+    { date: '2026-05-12', wakeUp: false, sleep: false, weight: 66.48, note: '初始体重' },
+    { date: '2026-05-24', wakeUp: false, sleep: false, weight: 64.30, note: '今日晨重' }
+  ];
+  saveRecords(records);
+}
+
+function getDateStr(d) {
+  const date = d || new Date();
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+// ── Chip 切换 ──
+function toggleChip(type) {
+  chipState[type] = !chipState[type];
+  updateChips();
+}
+
+function updateChips() {
+  const wu = document.getElementById('chipWakeUp');
+  const sl = document.getElementById('chipSleep');
+  if (chipState.wakeUp) {
+    wu.className = 'chip checked';
+    wu.innerHTML = '<span class="icon">☑</span> 已完成';
+  } else {
+    wu.className = 'chip';
+    wu.innerHTML = '<span class="icon">☐</span> 未完成';
+  }
+  if (chipState.sleep) {
+    sl.className = 'chip checked';
+    sl.innerHTML = '<span class="icon">☑</span> 已完成';
+  } else {
+    sl.className = 'chip';
+    sl.innerHTML = '<span class="icon">☐</span> 未完成';
+  }
+}
+
+// ── 保存今日 ──
+function saveToday() {
+  const today = getDateStr();
+  const weightVal = document.getElementById('weightInput').value;
+  const weight = weightVal ? parseFloat(weightVal) : null;
+
+  const idx = records.findIndex(r => r.date === today);
+  const rec = {
+    date: today,
+    wakeUp: chipState.wakeUp,
+    sleep: chipState.sleep,
+    weight: weight,
+    note: ''
+  };
+
+  if (idx >= 0) {
+    records[idx] = rec;
+  } else {
+    records.push(rec);
+  }
+  records.sort((a, b) => a.date.localeCompare(b.date));
+  saveRecords(records);
+  renderAll();
+  document.getElementById('saveHint').textContent = '✅ 已保存';
+  setTimeout(() => { document.getElementById('saveHint').textContent = ''; }, 2000);
+}
+
+function resetToday() {
+  chipState = { wakeUp: false, sleep: false };
+  document.getElementById('weightInput').value = '';
+  updateChips();
+}
+
+// ── 设置 ──
+function toggleSettings() {
+  const panel = document.getElementById('settingsPanel');
+  panel.classList.toggle('show');
+  if (panel.classList.contains('show')) {
+    document.getElementById('cfgStartWeight').value = settings.startWeight;
+    document.getElementById('cfgTargetWeight').value = settings.targetWeight;
+    document.getElementById('cfgTargetDate').value = settings.targetDate;
+    document.getElementById('cfgWakeUp').value = settings.wakeUpTime;
+    document.getElementById('cfgSleep').value = settings.sleepTime;
+  }
+}
+
+function saveSettings() {
+  settings.startWeight = parseFloat(document.getElementById('cfgStartWeight').value) || 66.48;
+  settings.targetWeight = parseFloat(document.getElementById('cfgTargetWeight').value) || 60.00;
+  settings.targetDate = document.getElementById('cfgTargetDate').value || '2026-06-30';
+  settings.wakeUpTime = document.getElementById('cfgWakeUp').value || '06:00';
+  settings.sleepTime = document.getElementById('cfgSleep').value || '23:00';
+  saveSettingsToStore(settings);
+  toggleSettings();
+  renderAll();
+}
+
+function exportData() {
+  const data = { settings, records, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `health_backup_${getDateStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── 渲染 ──
+function renderAll() {
+  renderCards();
+  renderTable();
+}
+
+function renderCards() {
+  const weightRecords = records.filter(r => r.weight != null);
+  let latestWeight = null, totalLostKg = 0, totalLostJin = 0;
+  if (weightRecords.length > 0) {
+    latestWeight = weightRecords[weightRecords.length - 1].weight;
+    totalLostKg = settings.startWeight - latestWeight;
+    totalLostJin = totalLostKg * 2;
+  }
+  
+  const targetDate = new Date(settings.targetDate + 'T23:59:59');
+  const now = new Date();
+  const remainDays = Math.max(0, Math.ceil((targetDate - now) / 86400000));
+  
+  const needToLose = latestWeight ? Math.max(0, latestWeight - settings.targetWeight) : 0;
+  
+  document.getElementById('cardWeight').textContent = latestWeight ? latestWeight.toFixed(2) : '--';
+  document.getElementById('cardLost').textContent = totalLostJin > 0 ? totalLostJin.toFixed(1) : '0.0';
+  document.getElementById('cardRemain').textContent = remainDays;
+  document.getElementById('cardNeed').textContent = needToLose.toFixed(2);
+  
+  // Progress
+  const totalNeed = settings.startWeight - settings.targetWeight;
+  const progress = totalNeed > 0 ? Math.min(100, (totalLostKg / totalNeed) * 100) : 0;
+  document.getElementById('progressFill').style.width = progress.toFixed(1) + '%';
+  document.getElementById('progressText').textContent = progress.toFixed(1) + '%';
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tableBody');
+  if (records.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#aaa;padding:20px">暂无记录</td></tr>';
+    document.getElementById('summaryText').textContent = '';
+    return;
+  }
+
+  // Stats
+  let wakeUpCount = 0, sleepCount = 0, weightCount = 0;
+  records.forEach(r => {
+    if (r.wakeUp) wakeUpCount++;
+    if (r.sleep) sleepCount++;
+    if (r.weight != null) weightCount++;
+  });
+  const totalDays = records.length;
+  document.getElementById('summaryText').textContent =
+    `共 ${totalDays} 条记录 | 早起打卡 ${wakeUpCount} 次 | 早睡打卡 ${sleepCount} 次 | 体重记录 ${weightCount} 次`;
+
+  let html = '';
+  for (let i = records.length - 1; i >= 0; i--) {
+    const r = records[i];
+    const prev = i > 0 ? records[i - 1] : null;
+    let diffStr = '—';
+    if (r.weight != null && prev && prev.weight != null) {
+      const diff = r.weight - prev.weight;
+      if (Math.abs(diff) < 0.01) diffStr = '0.00';
+      else diffStr = (diff > 0 ? '+' : '') + diff.toFixed(2);
+    }
+    html += `<tr>
+      <td>${r.date}</td>
+      <td class="center"><span class="${r.wakeUp ? 'checked-icon' : 'unchecked-icon'}">${r.wakeUp ? '☑' : '☐'}</span></td>
+      <td class="center"><span class="${r.sleep ? 'checked-icon' : 'unchecked-icon'}">${r.sleep ? '☑' : '☐'}</span></td>
+      <td class="center">${r.weight != null ? r.weight.toFixed(2) : ''}</td>
+      <td class="center" style="color:${diffStr.startsWith('+') ? '#C62828' : diffStr.startsWith('-') ? '#2E7D32' : '#888'}">${diffStr}</td>
+      <td>${r.note || ''}</td>
+      <td><a href="#" onclick="deleteRecord('${r.date}');return false;" style="color:#ccc;font-size:11px">删除</a></td>
+    </tr>`;
+  }
+  tbody.innerHTML = html;
+}
+
+function deleteRecord(date) {
+  if (!confirm(`确定删除 ${date} 的记录？`)) return;
+  records = records.filter(r => r.date !== date);
+  saveRecords(records);
+  if (date === getDateStr()) resetToday();
+  renderAll();
+}
+
+// ── 启动 ──
+init();
+</script>
+</body>
+</html>
